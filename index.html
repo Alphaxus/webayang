@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>our space · private call & status</title>
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d14;
+      --card: #141824;
+      --card-2: #1c2233;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f5f9;
+      --muted: #9aa3b8;
+      --accent: #7c5cff;
+      --accent-soft: rgba(124, 92, 255, 0.16);
+      --danger: #ff4d6d;
+      --success: #2dd4bf;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* PIN LOCK SCREEN */
+    #pinScreen {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #191d30 0%, #090b10 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .pin-box {
+      width: 100%;
+      max-width: 360px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .pin-box h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .pin-box p {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .role-select {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .role-btn {
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .role-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .pin-input {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #0d1018;
+      color: var(--text);
+      font-size: 1.25rem;
+      text-align: center;
+      letter-spacing: 0.35em;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .pin-input:focus {
+      border-color: var(--accent);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .error-msg {
+      color: var(--danger);
+      font-size: 0.8rem;
+      margin-top: 10px;
+      min-height: 18px;
+    }
+
+    /* MAIN APP */
+    #appScreen {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+      flex: 1;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+
+    .brand span {
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .user-badge {
+      font-size: 0.8rem;
+      color: var(--muted);
+      background: var(--card-2);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    /* QUICK STATUS PANEL */
+    .status-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .partner-status-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-2);
+      padding: 10px 14px;
+      border-radius: 14px;
+      gap: 10px;
+    }
+
+    .partner-status-text {
+      font-size: 0.9rem;
+    }
+
+    .partner-status-text strong {
+      color: #c4b5fd;
+    }
+
+    .status-time {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #101420;
+      color: var(--text);
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .chip:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* VIDEO CALL STAGE */
+    .video-stage {
+      position: relative;
+      background: #07090e;
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      overflow: hidden;
+      min-height: 360px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #remoteVideo {
+      width: 100%;
+      height: 100%;
+      max-height: 62dvh;
+      object-fit: cover;
+      background: #07090e;
+    }
+
+    .remote-placeholder {
+      position: absolute;
+      text-align: center;
+      color: var(--muted);
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    .remote-placeholder p {
+      font-size: 0.92rem;
+      margin-top: 6px;
+    }
+
+    .local-pip {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      width: 130px;
+      height: 175px;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: #121622;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      z-index: 5;
+    }
+
+    #localVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    #noteCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .note-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: rgba(15, 18, 28, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      color: var(--text);
+      z-index: 6;
+    }
+
+    /* CALL CONTROLS */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 12px;
+      border-radius: 20px;
+    }
+
+    .ctrl-btn {
+      padding: 11px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .ctrl-btn.call {
+      background: var(--success);
+      color: #062420;
+      border: none;
+      font-weight: 700;
+    }
+
+    .ctrl-btn.answer {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      font-weight: 700;
+    }
+
+    .ctrl-btn.hangup {
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      font-weight: 700;
+    }
+
+    .ctrl-btn.off {
+      background: rgba(255, 77, 109, 0.18);
+      border-color: rgba(255, 77, 109, 0.45);
+      color: #ff9eb0;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 600px) {
+      .local-pip {
+        width: 102px;
+        height: 140px;
+      }
+      .ctrl-btn {
+        padding: 10px 12px;
+        font-size: 0.82rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PIN LOCK -->
+  <div id="pinScreen">
+    <div class="pin-box">
+      <h1>our private space</h1>
+      <p>pilih nama & masukkan pin rahasia kita</p>
+
+      <div class="role-select">
+        <button type="button" class="role-btn active" data-name="Audry">Audry</button>
+        <button type="button" class="role-btn" data-name="Wilson">Wilson</button>
+      </div>
+
+      <input type="password" id="pinInput" class="pin-input" maxlength="8" placeholder="••••" inputmode="numeric" />
+      <button type="button" id="unlockBtn" class="primary-btn">Masuk</button>
+      <div id="pinError" class="error-msg"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen">
+    <header>
+      <div class="brand">
+        <div class="dot"></div>
+        <span>our space · live</span>
+      </div>
+      <div class="user-badge" id="currentUserBadge">Audry</div>
+    </header>
+
+    <!-- QUICK STATUS -->
+    <section class="status-panel">
+      <div class="partner-status-box">
+        <div class="partner-status-text" id="partnerStatusText">
+          Menunggu status terbaru...
+        </div>
+        <div class="status-time" id="partnerStatusTime">-</div>
+      </div>
+      <div class="chips">
+        <button class="chip" data-status="Lagi kangen 🤍">Lagi kangen 🤍</button>
+        <button class="chip" data-status="Istirahat sebentar ☕">Istirahat sebentar ☕</button>
+        <button class="chip" data-status="Sibuk bentar ya 💻">Sibuk bentar ya 💻</button>
+        <button class="chip" data-status="Udah makan 🍱">Udah makan 🍱</button>
+        <button class="chip" data-status="Free buat telpon 📞">Free buat telpon 📞</button>
+      </div>
+    </section>
+
+    <!-- VIDEO CALL + NOTE PARTICLES -->
+    <section class="video-stage">
+      <div class="note-badge" id="noteReadout">Nada: -</div>
+      <canvas id="noteCanvas"></canvas>
+
+      <video id="remoteVideo" autoplay playsinline></video>
+      <div class="remote-placeholder" id="remotePlaceholder">
+        <div style="font-size: 2rem;">🎧</div>
+        <p id="callStateText">Belum tersambung · Tekan "Mulai Panggilan" atau "Jawab"</p>
+      </div>
+
+      <div class="local-pip">
+        <video id="localVideo" autoplay playsinline muted></video>
+      </div>
+    </section>
+
+    <!-- CONTROLS -->
+    <section class="controls">
+      <button id="startCallBtn" class="ctrl-btn call">Mulai Panggilan</button>
+      <button id="answerCallBtn" class="ctrl-btn answer">Jawab Panggilan</button>
+      <button id="toggleMicBtn" class="ctrl-btn">Mic: ON</button>
+      <button id="toggleCamBtn" class="ctrl-btn">Kamera: ON</button>
+      <button id="toggleNotesBtn" class="ctrl-btn">Efek Nada: ON</button>
+      <button id="hangupBtn" class="ctrl-btn hangup" disabled>Tutup</button>
+    </section>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. KONFIGURASI PIN & FIREBASE (WEBAYANG)
+    // ==========================================
+    const SECRET_PIN = "27525"; // Ganti ke PIN rahasia kalian
+    const COLLECTION_NAME = "couple_space_v1";
+    const ROOM_DOC_ID = "audry_wilson_room";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDTXvvQN2AcANYotWI-Dia5JN_N7Krazg8",
+      authDomain: "webayang-bd905.firebaseapp.com",
+      projectId: "webayang-bd905",
+      storageBucket: "webayang-bd905.firebasestorage.app",
+      messagingSenderId: "748228362096",
+      appId: "1:748228362096:web:8c4c548238bc71cc2f99b5",
+      measurementId: "G-WCSJ4TT3QY"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const roomRef = db.collection(COLLECTION_NAME).doc(ROOM_DOC_ID);
+
+    // ==========================================
+    // 2. PIN SCREEN LOGIC
+    // ==========================================
+    let myName = "Audry";
+    const roleBtns = document.querySelectorAll(".role-btn");
+    roleBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        roleBtns.forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        myName = btn.dataset.name;
+      });
+    });
+
+    const pinInput = document.getElementById("pinInput");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const pinError = document.getElementById("pinError");
+
+    function unlockApp() {
+      if (pinInput.value.trim() === SECRET_PIN) {
+        document.getElementById("pinScreen").style.display = "none";
+        document.getElementById("appScreen").style.display = "flex";
+        document.getElementById("currentUserBadge").textContent = myName;
+        initRealtimeStatus();
+        resizeCanvas();
+      } else {
+        pinError.textContent = "PIN salah, coba lagi ya.";
+        pinInput.value = "";
+      }
+    }
+
+    unlockBtn.addEventListener("click", unlockApp);
+    pinInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") unlockApp();
+    });
+
+    // ==========================================
+    // 3. QUICK STATUS REAL-TIME
+    // ==========================================
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.addEventListener("click", async () => {
+        const text = chip.dataset.status;
+        await roomRef.set({
+          latestStatus: {
+            sender: myName,
+            text: text,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }
+        }, { merge: true });
+      });
+    });
+
+    function initRealtimeStatus() {
+      roomRef.onSnapshot(doc => {
+        if (!doc.exists) return;
+        const data = doc.data();
+        if (data.latestStatus) {
+          const { sender, text, updatedAt } = data.latestStatus;
+          document.getElementById("partnerStatusText").innerHTML =
+            `<strong>${sender}:</strong> ${text}`;
+          if (updatedAt && updatedAt.toDate) {
+            const d = updatedAt.toDate();
+            document.getElementById("partnerStatusTime").textContent =
+              d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+          }
+        }
+        if (data.offer && !pc) {
+          document.getElementById("callStateText").textContent =
+            "Ada panggilan masuk! Tekan 'Jawab Panggilan'";
+        }
+      });
+    }
+
+    // ==========================================
+    // 4. WEBRTC VIDEO CALL + AUDIO PITCH EFFECTS
+    // ==========================================
+    const servers = {
+      iceServers: [
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] }
+      ]
+    };
+
+    let pc = null;
+    let localStream = null;
+    let remoteStream = null;
+    let micEnabled = true;
+    let camEnabled = true;
+    let notesEnabled = true;
+
+    const localVideo = document.getElementById("localVideo");
+    const remoteVideo = document.getElementById("remoteVideo");
+    const remotePlaceholder = document.getElementById("remotePlaceholder");
+    const callStateText = document.getElementById("callStateText");
+
+    const startCallBtn = document.getElementById("startCallBtn");
+    const answerCallBtn = document.getElementById("answerCallBtn");
+    const hangupBtn = document.getElementById("hangupBtn");
+    const toggleMicBtn = document.getElementById("toggleMicBtn");
+    const toggleCamBtn = document.getElementById("toggleCamBtn");
+    const toggleNotesBtn = document.getElementById("toggleNotesBtn");
+
+    async function setupMedia() {
+      if (localStream) return;
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: { echoCancellation: true, noiseSuppression: true }
+      });
+      localVideo.srcObject = localStream;
+      startPitchDetector(localStream);
+    }
+
+    function createPeerConnection() {
+      pc = new RTCPeerConnection(servers);
+      remoteStream = new MediaStream();
+      remoteVideo.srcObject = remoteStream;
+
+      localStream.getTracks().forEach(track => {
+        pc.addTrack(track, localStream);
+      });
+
+      pc.ontrack = event => {
+        event.streams[0].getTracks().forEach(track => {
+          remoteStream.addTrack(track);
+        });
+        remotePlaceholder.style.display = "none";
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === "connected") {
+          remotePlaceholder.style.display = "none";
+          callStateText.textContent = "Tersambung";
+        } else if (pc.connectionState === "disconnected" || pc.connectionState === "closed") {
+          remotePlaceholder.style.display = "block";
+          callStateText.textContent = "Panggilan berakhir";
+        }
+      };
+    }
+
+    // PEMANGGIL (OFFER)
+    startCallBtn.addEventListener("click", async () => {
+      try {
+        await setupMedia();
+        createPeerConnection();
+
+        startCallBtn.disabled = true;
+        answerCallBtn.disabled = true;
+        hangupBtn.disabled = false;
+        callStateText.textContent = "Memanggil pasangan...";
+
+        const offerCandidates = roomRef.collection("offerCandidates");
+        const answerCandidates = roomRef.collection("answerCandidates");
+
+        const oldOffers = await offerCandidates.get();
+        oldOffers.forEach(d => d.ref.delete());
+        const oldAnswers = await answerCandidates.get();
+        oldAnswers.forEach(d => d.ref.delete());
+
+        pc.onicecandidate = event => {
+          if (event.candidate) {
+            offerCandidates.add(event.candidate.toJSON());
+          }
+        };
+
+        const offerDescription = await pc.createOffer();
+        await pc.setLocalDescription(offerDescription);
+
+        await roomRef.set({
+          offer: {
+            sdp: offerDescription.sdp,
+            type: offerDescription.type,
+            caller: myName
+          },
+          answer: firebase.firestore.FieldValue.delete()
+        }, { merge: true });
+
+        roomRef.onSnapshot(snapshot => {
+          const data = snapshot.data();
+          if (pc && !pc.currentRemoteDescription && data && data.answer) {
+            const answerDescription = new RTCSessionDescription(data.answer);
+            pc.setRemoteDescription(answerDescription);
+          }
+        });
+
+        answerCandidates.onSnapshot(snapshot => {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === "added" && pc) {
+              pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+          });
+        });
+      } catch (err) {
+        alert("Gagal mengakses kamera/mikrofon: " + err.message);
+      }
+    });
+
+    // PENERIMA (ANSWER)
+    answerCallBtn.addEventListener("click", async () => {
+      try {
+        const roomSnap = await roomRef.get();
+        if (!roomSnap.exists || !roomSnap.data().offer) {
+          alert("Belum ada panggilan masuk. Minta pasangan menekan 'Mulai Panggilan' dulu.");
+          return;
+        }
+
+        await setupMedia();
+        createPeerConnection();
+
+        startCallBtn.disabled = true;
+        answerCallBtn.disabled = true;
+        hangupBtn.disabled = false;
+        callStateText.textContent = "Menyambungkan...";
+
+        const offerCandidates = roomRef.collection("offerCandidates");
+        const answerCandidates = roomRef.collection("answerCandidates");
+
+        pc.onicecandidate = event => {
+          if (event.candidate) {
+            answerCandidates.add(event.candidate.toJSON());
+          }
+        };
+
+        const offerDescription = roomSnap.data().offer;
+        await pc.setRemoteDescription(new RTCSessionDescription(offerDescription));
+
+        const answerDescription = await pc.createAnswer();
+        await pc.setLocalDescription(answerDescription);
+
+        await roomRef.set({
+          answer: {
+            type: answerDescription.type,
+            sdp: answerDescription.sdp,
+            callee: myName
+          }
+        }, { merge: true });
+
+        offerCandidates.onSnapshot(snapshot => {
+          snapshot.docChanges().forEach(change => {
+            if (change.type === "added" && pc) {
+              pc.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+          });
+        });
+      } catch (err) {
+        alert("Gagal menjawab panggilan: " + err.message);
+      }
+    });
+
+    // TUTUP PANGGILAN
+    hangupBtn.addEventListener("click", async () => {
+      if (pc) {
+        pc.close();
+        pc = null;
+      }
+      if (localStream) {
+        localStream.getTracks().forEach(t => t.stop());
+        localStream = null;
+      }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+      remotePlaceholder.style.display = "block";
+      callStateText.textContent = "Panggilan ditutup";
+
+      startCallBtn.disabled = false;
+      answerCallBtn.disabled = false;
+      hangupBtn.disabled = true;
+
+      await roomRef.set({
+        offer: firebase.firestore.FieldValue.delete(),
+        answer: firebase.firestore.FieldValue.delete()
+      }, { merge: true });
+    });
+
+    // TOGGLE MIC / CAM / NOTES
+    toggleMicBtn.addEventListener("click", () => {
+      if (!localStream) return;
+      micEnabled = !micEnabled;
+      localStream.getAudioTracks().forEach(t => (t.enabled = micEnabled));
+      toggleMicBtn.textContent = micEnabled ? "Mic: ON" : "Mic: OFF";
+      toggleMicBtn.classList.toggle("off", !micEnabled);
+    });
+
+    toggleCamBtn.addEventListener("click", () => {
+      if (!localStream) return;
+      camEnabled = !camEnabled;
+      localStream.getVideoTracks().forEach(t => (t.enabled = camEnabled));
+      toggleCamBtn.textContent = camEnabled ? "Kamera: ON" : "Kamera: OFF";
+      toggleCamBtn.classList.toggle("off", !camEnabled);
+    });
+
+    toggleNotesBtn.addEventListener("click", () => {
+      notesEnabled = !notesEnabled;
+      toggleNotesBtn.textContent = notesEnabled ? "Efek Nada: ON" : "Efek Nada: OFF";
+      toggleNotesBtn.classList.toggle("off", !notesEnabled);
+    });
+
+    // ==========================================
+    // 5. DETEKSI NADA REAL-TIME & PARTIKEL SIMBOL
+    // ==========================================
+    const canvas = document.getElementById("noteCanvas");
+    const ctx = canvas.getContext("2d");
+    const noteReadout = document.getElementById("noteReadout");
+    const particles = [];
+
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+    const NOTE_COLORS = [
+      "#ff595e", "#ff7b54", "#ffca3a", "#c5ca30",
+      "#8ac926", "#38b000", "#00bbf9", "#3a86ff",
+      "#6c63ff", "#9b5de5", "#f15bb5", "#ff4d6d"
+    ];
+    const SYMBOLS = ["♪", "♫", "♬", "♩", "𝄞"];
+
+    function resizeCanvas() {
+      const stage = document.querySelector(".video-stage");
+      canvas.width = stage.clientWidth;
+      canvas.height = stage.clientHeight;
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function autoCorrelate(buf, sampleRate) {
+      let size = buf.length;
+      let rms = 0;
+      for (let i = 0; i < size; i++) rms += buf[i] * buf[i];
+      rms = Math.sqrt(rms / size);
+      if (rms < 0.018) return -1;
+
+      let r1 = 0, r2 = size - 1, thres = 0.2;
+      for (let i = 0; i < size / 2; i++) if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+      for (let i = 1; i < size / 2; i++) if (Math.abs(buf[size - i]) < thres) { r2 = size - i; break; }
+
+      buf = buf.slice(r1, r2);
+      size = buf.length;
+
+      const c = new Array(size).fill(0);
+      for (let i = 0; i < size; i++) {
+        for (let j = 0; j < size - i; j++) {
+          c[i] = c[i] + buf[j] * buf[j + i];
+        }
+      }
+
+      let d = 0;
+      while (c[d] > c[d + 1]) d++;
+      let maxval = -1, maxpos = -1;
+      for (let i = d; i < size; i++) {
+        if (c[i] > maxval) {
+          maxval = c[i];
+          maxpos = i;
+        }
+      }
+      let T0 = maxpos;
+      return sampleRate / T0;
+    }
+
+    function startPitchDetector(stream) {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+
+      const buffer = new Float32Array(analyser.fftSize);
+      let lastSpawn = 0;
+
+      function detect() {
+        analyser.getFloatTimeDomainData(buffer);
+        const freq = autoCorrelate(buffer, audioCtx.sampleRate);
+        const now = performance.now();
+
+        if (notesEnabled && micEnabled && freq > 65 && freq < 1400) {
+          const noteNum = 12 * (Math.log(freq / 440) / Math.log(2)) + 69;
+          const rounded = Math.round(noteNum);
+          const idx = ((rounded % 12) + 12) % 12;
+          const octave = Math.floor(rounded / 12) - 1;
+          const label = `${NOTE_NAMES[idx]}${octave}`;
+          const color = NOTE_COLORS[idx];
+
+          noteReadout.textContent = `Nada: ${label} (${Math.round(freq)} Hz)`;
+          noteReadout.style.borderColor = color;
+
+          if (now - lastSpawn > 130) {
+            lastSpawn = now;
+            particles.push({
+              x: Math.random() * (canvas.width - 80) + 40,
+              y: canvas.height - 40,
+              vy: -(1.6 + Math.random() * 1.8),
+              vx: (Math.random() - 0.5) * 1.4,
+              symbol: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
+              label: label,
+              color: color,
+              alpha: 1,
+              size: 24 + Math.random() * 12
+            });
+          }
+        }
+        requestAnimationFrame(detect);
+      }
+      detect();
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.012;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        ctx.font = `bold ${p.size}px sans-serif`;
+        ctx.fillText(p.symbol, p.x, p.y);
+        ctx.font = `600 12px sans-serif`;
+        ctx.fillText(p.label, p.x + p.size * 0.75, p.y - 6);
+        ctx.restore();
+      }
+      requestAnimationFrame(animateParticles);
+    }
+    animateParticles();
+  </script>
+</body>
+</html>
